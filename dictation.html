@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>单词听写 Web 版</title>
+    <title>Dictation Online</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 40px; }
         #wordInput { font-size: 1.2em; }
@@ -59,24 +59,6 @@
         </div>
     </div>
     
-    <!-- 添加新词功能 (折叠式) -->
-    <div style="margin-top: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background-color: #f0f8ff;">
-        <div>
-            <button id="toggleAddWordBtn" style="background: none; border: none; cursor: pointer; font-size: 1.1em; color: #007bff;">
-                <span id="toggleIcon">▶</span> 添加新词
-            </button>
-        </div>
-        <div id="addWordPanel" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
-            <div style="margin-bottom: 10px;">
-                <input type="text" id="newWordInput" placeholder="输入要添加的新单词" style="width: 250px; font-size: 1.1em;">
-                <button id="addWordBtn">添加单词</button>
-                <button id="testNewWordBtn" style="margin-left: 10px;">测试发音</button>
-            </div>
-            <div style="font-size: 0.9em; color: #666;">
-                提示：添加后单词会自动保存到当前单词列表中
-            </div>
-        </div>
-    </div>
     <div id="dictationArea" style="margin-top:20px; display:none;">
         <span>请输入你听到的单词：</span>
         <input type="text" id="wordInput" autocomplete="off">
@@ -87,13 +69,74 @@
     <!-- 在 summary 下方增加一个错误单词列表的显示区域 -->
     <div id="wrongList" style="margin-top:20px; color:#b22222;"></div>
 
+
+    <!-- 添加新词功能 (折叠式) -->
+    <div style="margin-top: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background-color: #f0f8ff;">
+        <div>
+            <button id="toggleAddWordBtn" style="background: none; border: none; cursor: pointer; font-size: 1.1em; color: #007bff;">
+                <span id="toggleIcon">▶</span> 添加新词
+            </button>
+        </div>
+        <div id="addWordPanel" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
+            <div style="margin-bottom: 10px;">
+                <input type="text" id="newWordInput" placeholder="输入要添加的新单词" style="width: 250px; font-size: 1.1em;">
+                <button id="testNewWordBtn" style="margin-left: 10px;">测试发音</button>
+                <button id="addWordBtn" style="margin-left: 10px; background: #007bff; color: white; border: none; padding: 6px 12px; border-radius: 4px;">添加单词</button>
+            </div>
+            <div style="font-size: 0.9em; color: #666;">
+                提示：添加后可在单词管理中删除不需要的单词
+            </div>
+        </div>
+    </div>
+
+    <!-- 单词管理功能 (折叠式) -->
+    <div style="margin-top: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 5px; background-color: #f8f9fa;">
+        <div>
+            <button id="toggleManageWordBtn" style="background: none; border: none; cursor: pointer; font-size: 1.1em; color: #007bff;">
+                <span id="manageIcon">▶</span> 单词管理
+            </button>
+        </div>
+        <div id="manageWordPanel" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
+            <!-- 标签页切换 -->
+            <div style="margin-bottom: 10px; border-bottom: 2px solid #ddd;">
+                <button id="tabLearning" class="word-tab active" style="padding: 8px 16px; border: none; background: none; cursor: pointer; border-bottom: 3px solid #007bff; font-weight: bold;">
+                    学习中 (<span id="learningCount">0</span>)
+                </button>
+                <button id="tabMastered" class="word-tab" style="padding: 8px 16px; border: none; background: none; cursor: pointer; border-bottom: 3px solid transparent;">
+                    已掌握 (<span id="masteredCount">0</span>)
+                </button>
+                <button id="tabFullyMastered" class="word-tab" style="padding: 8px 16px; border: none; background: none; cursor: pointer; border-bottom: 3px solid transparent;">
+                    完全掌握 (<span id="fullyMasteredCount">0</span>)
+                </button>
+            </div>
+            
+            <div style="margin-bottom: 10px;">
+                <input type="text" id="searchWordInput" placeholder="搜索单词..." style="width: 200px; font-size: 1em; margin-right: 10px;">
+                <button id="searchWordBtn">搜索</button>
+                <button id="showAllWordsBtn" style="margin-left: 10px;">显示全部</button>
+            </div>
+            <div id="wordListContainer" style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; background: white;">
+                <div id="wordList" style="padding: 10px;">
+                    <!-- 单词列表将在这里显示 -->
+                </div>
+            </div>
+            <div style="font-size: 0.9em; color: #666; margin-top: 5px;">
+                <span id="wordListHint">提示：点击删除按钮可以移除单词</span>
+            </div>
+        </div>
+    </div>
+
     <script>
 let words = []; // 存储从文件加载的原始单词列表
 let shuffledWords = []; // 存储当前轮次需要听写的单词
+let masteredWordsInTest = []; // 存储当前测试中的已掌握单词
 let current = 0;
 let isStarted = false;
 let wrongWords = []; // 存储当天听写错误的单词
 const synth = window.speechSynthesis;
+
+// Chrome浏览器语音合成修复
+let isUserInteracted = false; // 跟踪用户是否已经交互过
 
 // 新增：存储每个单词的连续正确次数
 let correctStreaks = {};
@@ -163,13 +206,37 @@ function hasValidConfig() {
 // 已掌握的单词列表（连续7次正确后移入此列表）
 let masteredWords = [];
 
-// 清理超过15天的历史记录
+// 完全掌握的单词列表（连续3次复习正确后移入此列表，永久退出学习循环）
+let fullyMasteredWords = [];
+
+// 当前单词管理标签页
+let currentWordTab = 'learning'; // 'learning', 'mastered', 'fullyMastered'
+
+// 获取需要重新测试的已掌握单词（每5天测试一次）
+function getMasteredWordsDueForTesting() {
+    const today = new Date();
+    const dueDays = 5; // 每5天测试一次
+    
+    return masteredWords.filter(item => {
+        if (!item.lastTestDate) {
+            // 如果没有lastTestDate，使用masteredDate作为初始测试日期
+            item.lastTestDate = item.masteredDate;
+        }
+        
+        const lastTestDate = new Date(item.lastTestDate);
+        const daysSinceLastTest = Math.floor((today - lastTestDate) / (1000 * 60 * 60 * 24));
+        
+        return daysSinceLastTest >= dueDays;
+    }).map(item => item.word);
+}
+
+// 清理超过3天的历史记录
 function cleanOldHistoryData(historyData) {
     if (!historyData) return {};
     
     const today = new Date();
-    const fifteenDaysAgo = new Date(today);
-    fifteenDaysAgo.setDate(today.getDate() - 15);
+    const threeDaysAgo = new Date(today);
+    threeDaysAgo.setDate(today.getDate() - 3);
     
     const cleanedData = {};
     
@@ -182,8 +249,8 @@ function cleanOldHistoryData(historyData) {
             const day = parseInt(dateParts[2]);
             const recordDate = new Date(year, month, day);
             
-            // 保留15天内的记录
-            if (recordDate >= fifteenDaysAgo) {
+            // 保留3天内的记录
+            if (recordDate >= threeDaysAgo) {
                 cleanedData[dateStr] = historyData[dateStr];
             } else {
                 console.log(`删除过期记录: ${dateStr}`);
@@ -197,8 +264,8 @@ function cleanOldHistoryData(historyData) {
 // 清理本地localStorage中的过期历史数据
 function cleanLocalStorageHistory() {
     const today = new Date();
-    const fifteenDaysAgo = new Date(today);
-    fifteenDaysAgo.setDate(today.getDate() - 15);
+    const threeDaysAgo = new Date(today);
+    threeDaysAgo.setDate(today.getDate() - 3);
     
     const keysToDelete = [];
     
@@ -219,8 +286,8 @@ function cleanLocalStorageHistory() {
                     const day = parseInt(dateParts[2]);
                     const recordDate = new Date(year, month, day);
                     
-                    // 标记超过15天的记录为待删除
-                    if (recordDate < fifteenDaysAgo) {
+                    // 标记超过3天的记录为待删除
+                    if (recordDate < threeDaysAgo) {
                         keysToDelete.push(key);
                     }
                 }
@@ -245,7 +312,7 @@ async function saveToGist(data) {
         throw new Error('GitHub token 未配置');
     }
 
-    // 清理历史数据（保留15天内的记录）
+    // 清理历史数据（保留3天内的记录）
     const cleanedHistoryData = cleanOldHistoryData(data.historyData || {});
     
     const gistData = {
@@ -259,6 +326,7 @@ async function saveToGist(data) {
                 content: JSON.stringify({
                     correctStreaks: data.correctStreaks || {},
                     masteredWords: data.masteredWords || [],
+                    fullyMasteredWords: data.fullyMasteredWords || [],
                     todayRecords: {
                         date: getTodayStr(),
                         doneWords: data.todayDoneWords || [],
@@ -364,6 +432,7 @@ async function loadFromGist() {
         words: [],
         correctStreaks: {},
         masteredWords: [],
+        fullyMasteredWords: [],
         todayDoneWords: [],
         todayWrongWords: [],
         todayAttempts: 0,
@@ -384,6 +453,7 @@ async function loadFromGist() {
             const data = JSON.parse(gist.files['data.json'].content);
             result.correctStreaks = data.correctStreaks || {};
             result.masteredWords = data.masteredWords || [];
+            result.fullyMasteredWords = data.fullyMasteredWords || [];
             
             // 检查是否是今天的记录
             if (data.todayRecords && data.todayRecords.date === getTodayStr()) {
@@ -434,6 +504,16 @@ function saveStreaks() {
 // 新增：保存当前剩余单词列表到 localStorage
 function saveWords() {
     localStorage.setItem('dictation_words', JSON.stringify(words));
+}
+
+// 保存已掌握单词列表到 localStorage
+function saveMasteredWords() {
+    localStorage.setItem('dictation_mastered', JSON.stringify(masteredWords));
+}
+
+// 保存完全掌握单词列表到 localStorage
+function saveFullyMasteredWords() {
+    localStorage.setItem('dictation_fully_mastered', JSON.stringify(fullyMasteredWords));
 }
 
 // 新增：保存当天总尝试次数
@@ -513,18 +593,43 @@ function shuffle(array) {
 }
 
 function speakWord(word) {
+    // Chrome浏览器需要用户先交互才能播放语音
+    if (!isUserInteracted) {
+        return;
+    }
+    
+    // Chrome特定：停止当前语音播放
     if (synth.speaking) {
         synth.cancel();
+        
+        // Chrome需要短暂延迟才能重新播放
+        setTimeout(() => {
+            speakWordInternal(word);
+        }, 100);
+        return;
     }
+    
+    speakWordInternal(word);
+}
 
+function speakWordInternal(word) {
     const voices = synth.getVoices();
+    
     if (voices.length === 0) {
         // Voices are loaded asynchronously. Wait for them and retry.
-        synth.onvoiceschanged = () => speakWord(word);
+        synth.onvoiceschanged = () => {
+            speakWordInternal(word);
+        };
         return;
     }
 
-    const voice = voices.find(v => v.name.includes('Google US English')) || voices.find(v => v.lang.startsWith('en-US')) || voices[0];
+    // 优先使用Google TTS语音
+    const voice = voices.find(v => v.name.includes('Google US English')) || 
+                 voices.find(v => v.name.includes('Google')) || 
+                 voices.find(v => v.name.toLowerCase().includes('google')) ||
+                 voices.find(v => v.lang.startsWith('en-US') && !v.localService) ||
+                 voices.find(v => v.lang.startsWith('en-US')) || 
+                 voices[0];
     
     const utter = new SpeechSynthesisUtterance(word);
     utter.lang = 'en-US';
@@ -532,26 +637,187 @@ function speakWord(word) {
         utter.voice = voice;
     }
     utter.rate = 1.0;
-    utter.onerror = (event) => console.error("Speech synthesis error:", event.error);
-
-    synth.speak(utter);
-}
-
-// 新增：预加载单词发音
-function preloadAudio(wordList) {
-    const voices = synth.getVoices();
-    const voice = voices.find(v => v.name.includes('Google US English')) || voices[0]; // 使用相同的语音
-    wordList.forEach(word => {
-        const utter = new SpeechSynthesisUtterance(word);
-        utter.lang = 'en-US';
-        if (voice) utter.voice = voice;
-        utter.volume = 0; // 设置音量为0，进行预加载
-        // 浏览器会自动将这些utterance加入队列并处理
+    utter.volume = 1.0;
+    utter.pitch = 1.0;
+    
+    utter.onerror = (event) => {
+        if (event.error !== 'interrupted') {
+            console.error("Speech synthesis error:", event.error);
+        }
+    };
+    
+    // Chrome特定：确保语音队列清空
+    synth.cancel();
+    
+    // 短暂延迟后播放
+    setTimeout(() => {
         synth.speak(utter);
-    });
-    console.log(`尝试预加载 ${wordList.length} 个单词的发音...`); // 可选：在控制台输出提示
+    }, 50);
 }
 
+// 优化的语音队列管理
+let speechQueue = [];
+let isSpeechActive = false;
+
+function resumeSpeechIfNeeded() {
+    // Chrome特定：检查并恢复语音合成
+    if (synth.paused) {
+        synth.resume();
+    }
+}
+
+// 定期检查语音合成状态（Chrome兼容性）
+setInterval(() => {
+    if (isUserInteracted && synth.paused) {
+        resumeSpeechIfNeeded();
+    }
+}, 1000);
+
+// 新增：预加载单词发音（已废弃，在Chrome中可能导致问题）
+function preloadAudio(wordList) {
+    // 在Chrome中不进行预加载，避免语音队列问题
+}
+
+
+// 比较用户输入和正确单词，返回带有红色标记的HTML
+function highlightIncorrectLetters(userInput, correctWord) {
+    if (!userInput || !correctWord) return userInput || '';
+    
+    let result = '';
+    const maxLength = Math.max(userInput.length, correctWord.length);
+    
+    for (let i = 0; i < maxLength; i++) {
+        const userChar = userInput[i] || '';
+        const correctChar = correctWord[i] || '';
+        
+        if (i < userInput.length) {
+            if (userChar.toLowerCase() === correctChar.toLowerCase()) {
+                result += userChar;
+            } else {
+                result += `<span style="color: red; font-weight: bold;">${userChar}</span>`;
+            }
+        }
+    }
+    
+    return result;
+}
+
+// 新的智能错误标注函数：返回用户输入和正确单词的标注结果
+function getErrorHighlighting(userInput, correctWord) {
+    if (!correctWord) return { userHighlight: userInput || '', correctHighlight: '' };
+    
+    // 特殊情况1：空输入 - 正确单词全部标红
+    if (!userInput || userInput.trim() === '') {
+        return {
+            userHighlight: '<em>（空输入）</em>',
+            correctHighlight: `<span style="color: red; font-weight: bold; background-color: #ffeeee;">${correctWord}</span>`
+        };
+    }
+    
+    const user = userInput.toLowerCase();
+    const correct = correctWord.toLowerCase();
+    
+    // 使用简单的编辑距离算法来找到最佳对齐
+    const alignment = findBestAlignment(user, correct);
+    
+    let correctResult = '';
+    let userResult = '';
+    let correctIndex = 0;
+    let userIndex = 0;
+    
+    for (const operation of alignment) {
+        if (operation.type === 'match') {
+            // 匹配的字符，正常显示
+            correctResult += correctWord[correctIndex];
+            userResult += userInput[userIndex];
+            correctIndex++;
+            userIndex++;
+        } else if (operation.type === 'substitute') {
+            // 替换错误，在正确字符上标注红色
+            correctResult += `<span style="color: red; font-weight: bold; background-color: #ffeeee;">${correctWord[correctIndex]}</span>`;
+            userResult += `<span style="color: red; font-weight: bold;">${userInput[userIndex]}</span>`;
+            correctIndex++;
+            userIndex++;
+        } else if (operation.type === 'insert') {
+            // 遗漏的字符，在正确位置标注红色
+            correctResult += `<span style="color: red; font-weight: bold; background-color: #ffeeee;">${correctWord[correctIndex]}</span>`;
+            correctIndex++;
+        } else if (operation.type === 'delete') {
+            // 用户多输入的字符，在用户输入中标注红色
+            userResult += `<span style="color: red; font-weight: bold; background-color: #ffeeee;">${userInput[userIndex]}</span>`;
+            userIndex++;
+        }
+    }
+    
+    return {
+        userHighlight: userResult,
+        correctHighlight: correctResult
+    };
+}
+
+// 找到最佳对齐的简化算法
+function findBestAlignment(user, correct) {
+    const m = user.length;
+    const n = correct.length;
+    
+    // 动态规划矩阵
+    const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+    const operations = Array(m + 1).fill(null).map(() => Array(n + 1).fill(''));
+    
+    // 初始化边界
+    for (let i = 0; i <= m; i++) {
+        dp[i][0] = i;
+        operations[i][0] = 'delete';
+    }
+    for (let j = 0; j <= n; j++) {
+        dp[0][j] = j;
+        operations[0][j] = 'insert';
+    }
+    
+    // 填充矩阵
+    for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+            if (user[i-1] === correct[j-1]) {
+                dp[i][j] = dp[i-1][j-1];
+                operations[i][j] = 'match';
+            } else {
+                const substitute = dp[i-1][j-1] + 1;
+                const insert = dp[i][j-1] + 1;
+                const del = dp[i-1][j] + 1;
+                
+                if (substitute <= insert && substitute <= del) {
+                    dp[i][j] = substitute;
+                    operations[i][j] = 'substitute';
+                } else if (insert <= del) {
+                    dp[i][j] = insert;
+                    operations[i][j] = 'insert';
+                } else {
+                    dp[i][j] = del;
+                    operations[i][j] = 'delete';
+                }
+            }
+        }
+    }
+    
+    // 回溯找到操作序列
+    const alignment = [];
+    let i = m, j = n;
+    
+    while (i > 0 || j > 0) {
+        const op = operations[i][j];
+        alignment.unshift({ type: op });
+        
+        if (op === 'match' || op === 'substitute') {
+            i--; j--;
+        } else if (op === 'insert') {
+            j--;
+        } else if (op === 'delete') {
+            i--;
+        }
+    }
+    
+    return alignment;
+}
 
 function updateSummary() {
     const wrongCount = wrongWords.length;
@@ -567,24 +833,24 @@ function updateSummary() {
         // 使用 flexbox 容器让两个表格并排显示，移除 gap
         html += '<div style="display: flex; margin-top: 10px;">'; // 移除 gap: 20px;
 
-        // 第一个表格：只显示你的输入 (拼写错误的单词)
+        // 第一个表格：显示你的输入，标注错误
         html += '<div>';
         html += '<table border="1" style="border-collapse: collapse;">';
         html += '<tr><th>你的输入</th></tr>'; // 表头
         for (const item of wrongWords) {
-            // 如果输入为空，插入 &nbsp; 保持单元格高度
-            const userInput = item.input === '' ? '&nbsp;' : item.input;
-            html += `<tr><td>${userInput}</td></tr>`; // 只显示你的输入
+            const highlighting = getErrorHighlighting(item.input, item.word);
+            html += `<tr><td>${highlighting.userHighlight}</td></tr>`;
         }
         html += '</table>';
         html += '</div>';
 
-        // 第二个表格：只显示正确拼写
+        // 第二个表格：显示正确拼写，标注错误位置
         html += '<div>';
         html += '<table border="1" style="border-collapse: collapse;">';
         html += '<tr><th>正确拼写</th></tr>'; // 表头
         for (const item of wrongWords) {
-            html += `<tr><td>${item.word}</td></tr>`; // 只显示正确拼写
+            const highlighting = getErrorHighlighting(item.input, item.word);
+            html += `<tr><td>${highlighting.correctHighlight}</td></tr>`;
         }
         html += '</table>';
         html += '</div>';
@@ -595,10 +861,20 @@ function updateSummary() {
 }
 
 function startDictation() {
+    // 标记用户已交互，启用语音功能（Chrome兼容性）
+    isUserInteracted = true;
+    
     // 过滤掉当天已背过的单词
     const doneWords = getTodayDoneWords();
     // 使用当前words列表进行过滤
-    shuffledWords = words.filter(w => !doneWords.includes(w));
+    let regularWords = words.filter(w => !doneWords.includes(w));
+    
+    // 获取需要重新测试的已掌握单词
+    const masteredWordsForTesting = getMasteredWordsDueForTesting();
+    masteredWordsInTest = [...masteredWordsForTesting]; // 保存已掌握单词列表用于后续处理
+    
+    // 合并常规单词和需要测试的已掌握单词
+    shuffledWords = [...regularWords, ...masteredWordsForTesting];
     shuffle(shuffledWords);
     current = 0;
     // total = 0; // 移除此行
@@ -623,6 +899,13 @@ function startDictation() {
         document.getElementById('result').innerHTML = '<span class="correct">今天的单词都已背过！</span>';
         setTimeout(endDictation, 2000);
     } else {
+        // 显示测试信息
+        const masteredCount = masteredWordsForTesting.length;
+        const regularCount = regularWords.length;
+        if (masteredCount > 0) {
+            const infoText = `本次测试包含：${regularCount} 个常规单词，${masteredCount} 个已掌握单词复习`;
+            document.getElementById('summary').textContent += ` ${infoText}`;
+        }
         nextWord();
     }
 }
@@ -657,37 +940,82 @@ function submitAnswer() {
 
     if (input === answer) {
         document.getElementById('result').innerHTML = '<span class="correct">正确！</span>';
-        // correct++; // 这个变量似乎没有在 summary 中使用
-        // 连续正确计数逻辑
-        correctStreaks[word] = (correctStreaks[word] || 0) + 1;
-        saveStreaks(); // 保存 streak 变化
-
-        if (correctStreaks[word] >= 7) { // 修改为7次
-            // 连续正确达到7次，将单词移入已掌握列表
-            masteredWords.push({
-                word: word,
-                masteredDate: new Date().toISOString().split('T')[0] // YYYY-MM-DD 格式
-            });
-            
-            // 从当前学习列表中移除该单词
-            words = words.filter(w => w !== word);
-            saveWords(); // 保存更新后的 words 列表
-
-            // 从 streak 记录中移除该单词，保持记录干净
-            delete correctStreaks[word];
-            saveStreaks(); // 保存更新后的 streak 记录
-
-            document.getElementById('result').innerHTML += `<span style="color:blue;">（连续7次正确，已掌握）</span>`;
-
-            current++;
-            setTimeout(() => {
-                if (current < shuffledWords.length) {
-                    nextWord();
-                } else {
-                    endDictation();
+        
+        // 检查是否是已掌握单词的重新测试
+        if (masteredWordsInTest.includes(word)) {
+            // 已掌握单词测试正确，更新最后测试日期和连续答对次数
+            const masteredWordItem = masteredWords.find(item => item.word === word);
+            if (masteredWordItem) {
+                masteredWordItem.lastTestDate = new Date().toISOString().split('T')[0];
+                
+                // 初始化连续复习答对次数（如果不存在）
+                if (typeof masteredWordItem.consecutiveReviewPasses !== 'number') {
+                    masteredWordItem.consecutiveReviewPasses = 0;
                 }
-            }, 600);
-            return;
+                
+                // 增加连续答对次数
+                masteredWordItem.consecutiveReviewPasses++;
+                
+                // 检查是否达到完全掌握条件（连续3次）
+                if (masteredWordItem.consecutiveReviewPasses >= 3) {
+                    // 移至完全掌握列表
+                    const fullyMasteredItem = {
+                        word: masteredWordItem.word,
+                        masteredDate: masteredWordItem.masteredDate,
+                        fullyMasteredDate: new Date().toISOString().split('T')[0],
+                        consecutiveReviewPasses: masteredWordItem.consecutiveReviewPasses
+                    };
+                    fullyMasteredWords.push(fullyMasteredItem);
+                    
+                    // 从已掌握列表中移除
+                    const index = masteredWords.indexOf(masteredWordItem);
+                    masteredWords.splice(index, 1);
+                    
+                    // 保存更新
+                    saveMasteredWords();
+                    saveFullyMasteredWords();
+                    
+                    document.getElementById('result').innerHTML += '<span style="color:gold;">（连续3次复习正确，已完全掌握！🎉）</span>';
+                } else {
+                    // 不显示进度提示，只保存数据
+                    saveMasteredWords();
+                }
+            }
+        } else {
+            // 常规单词的连续正确计数逻辑
+            correctStreaks[word] = (correctStreaks[word] || 0) + 1;
+            saveStreaks(); // 保存 streak 变化
+
+            if (correctStreaks[word] >= 7) { // 修改为7次
+                // 连续正确达到7次，将单词移入已掌握列表
+                masteredWords.push({
+                    word: word,
+                    masteredDate: new Date().toISOString().split('T')[0], // YYYY-MM-DD 格式
+                    lastTestDate: new Date().toISOString().split('T')[0], // 记录最后测试日期
+                    consecutiveReviewPasses: 0 // 初始化连续复习答对次数
+                });
+                
+                // 从当前学习列表中移除该单词
+                words = words.filter(w => w !== word);
+                saveWords(); // 保存更新后的 words 列表
+                saveMasteredWords(); // 保存已掌握列表
+
+                // 从 streak 记录中移除该单词，保持记录干净
+                delete correctStreaks[word];
+                saveStreaks(); // 保存更新后的 streak 记录
+
+                document.getElementById('result').innerHTML += `<span style="color:blue;">（连续7次正确，已掌握）</span>`;
+
+                current++;
+                setTimeout(() => {
+                    if (current < shuffledWords.length) {
+                        nextWord();
+                    } else {
+                        endDictation();
+                    }
+                }, 600);
+                return;
+            }
         }
 
         // 如果这个单词是第一次正确，才加入 doneWords
@@ -696,14 +1024,30 @@ function submitAnswer() {
             saveTodayDoneWords(doneWords);
         }
     } else {
+        const highlighting = getErrorHighlighting(input, word);
         document.getElementById('result').innerHTML =
-            `<span class="wrong">错误</span>，你的输入：<b>${input}</b>，正确拼写是：<b>${word}</b>`;
+            `<span class="wrong">错误</span>，你的输入：<b>${highlighting.userHighlight}</b>，正确拼写：<b>${highlighting.correctHighlight}</b>`;
         wrongWords.push({input: input, word: word});
         saveTodayWrongWords(wrongWords); // 保存错误单词
 
-        // 连续正确计数逻辑：答错清零
-        correctStreaks[word] = 0;
-        saveStreaks(); // 保存 streak 变化
+        // 检查是否是已掌握单词的重新测试
+        if (masteredWordsInTest.includes(word)) {
+            // 已掌握单词测试错误，将其移回常规单词列表
+            const masteredWordIndex = masteredWords.findIndex(item => item.word === word);
+            if (masteredWordIndex !== -1) {
+                masteredWords.splice(masteredWordIndex, 1); // 从已掌握列表中移除
+                words.push(word); // 加入常规单词列表
+                saveWords(); // 保存更新后的words列表
+                saveMasteredWords(); // 保存已掌握列表
+                correctStreaks[word] = 0; // 重置连续正确次数
+                saveStreaks();
+                document.getElementById('result').innerHTML += '<span style="color:red;">（已移回常规学习列表）</span>';
+            }
+        } else {
+            // 常规单词答错，连续正确计数清零
+            correctStreaks[word] = 0;
+            saveStreaks(); // 保存 streak 变化
+        }
     }
     updateSummary(); // 更新统计显示
     
@@ -753,7 +1097,7 @@ async function saveToGistWithHistory(data) {
         throw new Error('GitHub token 未配置');
     }
 
-    // 清理历史数据（保留15天内的记录）
+    // 清理历史数据（保留3天内的记录）
     const cleanedHistoryData = cleanOldHistoryData(data.historyData || {});
     
     const gistData = {
@@ -767,6 +1111,7 @@ async function saveToGistWithHistory(data) {
                 content: JSON.stringify({
                     correctStreaks: data.correctStreaks || {},
                     masteredWords: data.masteredWords || [],
+                    fullyMasteredWords: data.fullyMasteredWords || [],
                     todayRecords: {
                         date: getTodayStr(),
                         doneWords: data.todayDoneWords || [],
@@ -912,6 +1257,7 @@ async function autoSyncToGist() {
             words: words,
             correctStreaks: correctStreaks,
             masteredWords: masteredWords,
+            fullyMasteredWords: fullyMasteredWords,
             todayDoneWords: getTodayDoneWords(),
             todayWrongWords: wrongWords,
             todayAttempts: todayAttempts,
@@ -953,45 +1299,54 @@ document.getElementById('toggleAddWordBtn').addEventListener('click', function()
 // 添加新词功能
 document.getElementById('addWordBtn').addEventListener('click', function() {
     const newWord = document.getElementById('newWordInput').value.trim();
-    
+
     if (!newWord) {
         alert('请输入要添加的单词');
         return;
     }
-    
+
+    // 验证单词格式（允许字母和空格）
+    if (!/^[a-zA-Z\s]+$/.test(newWord)) {
+        alert('只能包含英文字母和空格');
+        return;
+    }
+
     // 检查单词是否已存在
-    if (words.includes(newWord)) {
+    if (words.includes(newWord.toLowerCase())) {
         alert('该单词已存在于列表中');
         return;
     }
-    
+
     // 检查单词是否在已掌握列表中
-    if (masteredWords.some(item => item.word === newWord)) {
+    if (masteredWords.some(item => item.word.toLowerCase() === newWord.toLowerCase())) {
         alert('该单词已在已掌握列表中');
         return;
     }
-    
-    // 添加到单词列表
-    words.push(newWord);
+
+    // 直接添加到单词列表（使用小写存储）
+    words.push(newWord.toLowerCase());
     saveWords(); // 保存到本地存储
-    
-    // 清空输入框并折叠面板
+
+    // 清空输入框
     document.getElementById('newWordInput').value = '';
+
+    // 折叠面板
     const panel = document.getElementById('addWordPanel');
     const icon = document.getElementById('toggleIcon');
     panel.style.display = 'none';
     icon.textContent = '▶';
-    
+
     // 更新界面显示
     document.getElementById('startBtn').disabled = false;
     document.getElementById('summary').textContent = `当前单词列表有 ${words.length} 个单词。`;
-    
+
     // 显示绿色成功提示
     showSuccessMessage(`✓ 成功添加单词: ${newWord}`);
-    
+
     // 自动同步到Gist
     autoSyncToGist();
 });
+
 
 // 测试新词发音功能
 document.getElementById('testNewWordBtn').addEventListener('click', function() {
@@ -1002,6 +1357,8 @@ document.getElementById('testNewWordBtn').addEventListener('click', function() {
         return;
     }
     
+    // 标记用户已交互（Chrome兼容性）
+    isUserInteracted = true;
     speakWord(newWord);
 });
 
@@ -1009,6 +1366,354 @@ document.getElementById('testNewWordBtn').addEventListener('click', function() {
 document.getElementById('newWordInput').addEventListener('keydown', function(e) {
     if (e.key === 'Enter') {
         document.getElementById('addWordBtn').click();
+    }
+});
+
+// 单词管理面板功能
+document.getElementById('toggleManageWordBtn').addEventListener('click', function() {
+    const panel = document.getElementById('manageWordPanel');
+    const icon = document.getElementById('manageIcon');
+
+    if (panel.style.display === 'none') {
+        panel.style.display = 'block';
+        icon.textContent = '▼';
+        // 展开时刷新单词列表和计数
+        updateWordCounts();
+        showWordsByTab(currentWordTab);
+    } else {
+        panel.style.display = 'none';
+        icon.textContent = '▶';
+    }
+});
+
+// 更新单词计数
+function updateWordCounts() {
+    document.getElementById('learningCount').textContent = words.length;
+    document.getElementById('masteredCount').textContent = masteredWords.length;
+    document.getElementById('fullyMasteredCount').textContent = fullyMasteredWords.length;
+}
+
+// 标签页切换功能
+document.getElementById('tabLearning').addEventListener('click', function() {
+    switchTab('learning');
+});
+
+document.getElementById('tabMastered').addEventListener('click', function() {
+    switchTab('mastered');
+});
+
+document.getElementById('tabFullyMastered').addEventListener('click', function() {
+    switchTab('fullyMastered');
+});
+
+// 切换标签页
+function switchTab(tabName) {
+    currentWordTab = tabName;
+    
+    // 更新标签页样式
+    document.querySelectorAll('.word-tab').forEach(tab => {
+        tab.style.borderBottom = '3px solid transparent';
+        tab.style.fontWeight = 'normal';
+    });
+    
+    const activeTab = tabName === 'learning' ? 'tabLearning' : 
+                      tabName === 'mastered' ? 'tabMastered' : 'tabFullyMastered';
+    const activeButton = document.getElementById(activeTab);
+    activeButton.style.borderBottom = '3px solid #007bff';
+    activeButton.style.fontWeight = 'bold';
+    
+    // 清空搜索框
+    document.getElementById('searchWordInput').value = '';
+    
+    // 显示对应标签页的单词
+    showWordsByTab(tabName);
+}
+
+// 根据标签页显示单词
+function showWordsByTab(tabName) {
+    if (tabName === 'learning') {
+        showAllWords();
+    } else if (tabName === 'mastered') {
+        showMasteredWords();
+    } else if (tabName === 'fullyMastered') {
+        showFullyMasteredWords();
+    }
+}
+
+// 显示所有单词（学习中）
+function showAllWords() {
+    const wordListDiv = document.getElementById('wordList');
+    const hintDiv = document.getElementById('wordListHint');
+    hintDiv.textContent = '提示：点击删除按钮可以移除单词';
+
+    if (words.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">暂无单词</div>';
+        return;
+    }
+
+    let html = '';
+    words.forEach((word, index) => {
+        const streak = correctStreaks[word] || 0;
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333;">${word}</span>
+                    <small style="color: #666; margin-left: 10px;">正确次数: ${streak}/7</small>
+                </div>
+                <div>
+                    <button class="delete-word-btn" data-index="${index}" style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 3px; font-size: 0.8em;">删除</button>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+    attachDeleteEvents();
+}
+
+// 显示已掌握单词
+function showMasteredWords() {
+    const wordListDiv = document.getElementById('wordList');
+    const hintDiv = document.getElementById('wordListHint');
+    hintDiv.textContent = '提示：已掌握单词每5天会进行一次复习，连续3次复习正确后将完全掌握';
+
+    if (masteredWords.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">暂无已掌握单词</div>';
+        return;
+    }
+
+    let html = '';
+    masteredWords.forEach((item, index) => {
+        const passes = item.consecutiveReviewPasses || 0;
+        const nextTestDate = getNextTestDate(item.lastTestDate);
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333;">${item.word}</span>
+                    <small style="color: #28a745; margin-left: 10px;">复习进度: ${passes}/3</small>
+                    <small style="color: #999; margin-left: 10px;">下次复习: ${nextTestDate}</small>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+}
+
+// 显示完全掌握单词
+function showFullyMasteredWords() {
+    const wordListDiv = document.getElementById('wordList');
+    const hintDiv = document.getElementById('wordListHint');
+    hintDiv.textContent = '提示：完全掌握的单词已永久退出学习循环 🎉';
+
+    if (fullyMasteredWords.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">暂无完全掌握单词</div>';
+        return;
+    }
+
+    let html = '';
+    fullyMasteredWords.forEach((item, index) => {
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333; font-weight: bold;">${item.word}</span>
+                    <small style="color: #ffc107; margin-left: 10px;">⭐ 完全掌握</small>
+                    <small style="color: #999; margin-left: 10px;">掌握日期: ${item.fullyMasteredDate}</small>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+}
+
+// 计算下次测试日期
+function getNextTestDate(lastTestDate) {
+    if (!lastTestDate) return '待定';
+    const last = new Date(lastTestDate);
+    const next = new Date(last);
+    next.setDate(next.getDate() + 5);
+    const today = new Date();
+    
+    if (next <= today) {
+        return '今天';
+    }
+    
+    return `${next.getFullYear()}-${next.getMonth() + 1}-${next.getDate()}`;
+}
+
+// 搜索单词
+function searchWords() {
+    const searchTerm = document.getElementById('searchWordInput').value.trim().toLowerCase();
+    const wordListDiv = document.getElementById('wordList');
+
+    if (!searchTerm) {
+        showWordsByTab(currentWordTab);
+        return;
+    }
+
+    // 根据当前标签页搜索不同的列表
+    if (currentWordTab === 'learning') {
+        const filteredWords = words.filter(word => word.toLowerCase().includes(searchTerm));
+        displayFilteredLearningWords(filteredWords);
+    } else if (currentWordTab === 'mastered') {
+        const filteredWords = masteredWords.filter(item => item.word.toLowerCase().includes(searchTerm));
+        displayFilteredMasteredWords(filteredWords);
+    } else if (currentWordTab === 'fullyMastered') {
+        const filteredWords = fullyMasteredWords.filter(item => item.word.toLowerCase().includes(searchTerm));
+        displayFilteredFullyMasteredWords(filteredWords);
+    }
+}
+
+// 显示过滤后的学习中单词
+function displayFilteredLearningWords(filteredWords) {
+    const wordListDiv = document.getElementById('wordList');
+    
+    if (filteredWords.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">未找到匹配的单词</div>';
+        return;
+    }
+
+    let html = '';
+    filteredWords.forEach(word => {
+        const index = words.indexOf(word);
+        const streak = correctStreaks[word] || 0;
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333;">${word}</span>
+                    <small style="color: #666; margin-left: 10px;">正确次数: ${streak}/7</small>
+                </div>
+                <div>
+                    <button class="delete-word-btn" data-index="${index}" style="background: #dc3545; color: white; border: none; padding: 4px 8px; border-radius: 3px; font-size: 0.8em;">删除</button>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+    attachDeleteEvents();
+}
+
+// 显示过滤后的已掌握单词
+function displayFilteredMasteredWords(filteredWords) {
+    const wordListDiv = document.getElementById('wordList');
+    
+    if (filteredWords.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">未找到匹配的单词</div>';
+        return;
+    }
+
+    let html = '';
+    filteredWords.forEach(item => {
+        const passes = item.consecutiveReviewPasses || 0;
+        const nextTestDate = getNextTestDate(item.lastTestDate);
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333;">${item.word}</span>
+                    <small style="color: #28a745; margin-left: 10px;">复习进度: ${passes}/3</small>
+                    <small style="color: #999; margin-left: 10px;">下次复习: ${nextTestDate}</small>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+}
+
+// 显示过滤后的完全掌握单词
+function displayFilteredFullyMasteredWords(filteredWords) {
+    const wordListDiv = document.getElementById('wordList');
+    
+    if (filteredWords.length === 0) {
+        wordListDiv.innerHTML = '<div style="color: #666; text-align: center;">未找到匹配的单词</div>';
+        return;
+    }
+
+    let html = '';
+    filteredWords.forEach(item => {
+        html += `
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid #eee;">
+                <div style="flex: 1;">
+                    <span style="color: #333; font-weight: bold;">${item.word}</span>
+                    <small style="color: #ffc107; margin-left: 10px;">⭐ 完全掌握</small>
+                    <small style="color: #999; margin-left: 10px;">掌握日期: ${item.fullyMasteredDate}</small>
+                </div>
+            </div>
+        `;
+    });
+
+    wordListDiv.innerHTML = html;
+}
+
+// 为删除按钮添加事件监听器
+function attachDeleteEvents() {
+    // 删除按钮事件
+    document.querySelectorAll('.delete-word-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const index = parseInt(this.dataset.index);
+            deleteWord(index);
+        });
+    });
+}
+
+
+// 删除单词
+function deleteWord(index) {
+    const word = words[index];
+
+    if (!confirm(`确定要删除单词 "${word}" 吗？\n\n删除后该单词的学习进度也会被清除。`)) {
+        return;
+    }
+
+    // 从列表中移除
+    words.splice(index, 1);
+
+    // 清除相关数据
+    delete correctStreaks[word];
+
+    // 保存更改
+    saveWords();
+    saveStreaks();
+
+    // 刷新显示
+    updateWordCounts();
+    const searchTerm = document.getElementById('searchWordInput').value.trim();
+    if (searchTerm) {
+        searchWords();
+    } else {
+        showWordsByTab(currentWordTab);
+    }
+
+    // 更新摘要
+    if (words.length === 0) {
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('summary').textContent = '当前没有单词，请先添加单词。';
+    } else {
+        document.getElementById('summary').textContent = `当前单词列表有 ${words.length} 个单词。`;
+    }
+
+    // 显示成功消息
+    showSuccessMessage(`✓ 已删除单词: ${word}`);
+
+    // 自动同步
+    autoSyncToGist();
+}
+
+// 搜索按钮事件
+document.getElementById('searchWordBtn').addEventListener('click', searchWords);
+
+// 显示全部按钮事件
+document.getElementById('showAllWordsBtn').addEventListener('click', function() {
+    document.getElementById('searchWordInput').value = '';
+    showWordsByTab(currentWordTab);
+});
+
+// 搜索输入框回车键支持
+document.getElementById('searchWordInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+        searchWords();
     }
 });
 
@@ -1108,6 +1813,17 @@ async function loadDataFromGist() {
         words = data.words;
         correctStreaks = data.correctStreaks;
         masteredWords = data.masteredWords;
+        fullyMasteredWords = data.fullyMasteredWords || [];
+        
+        // 数据迁移：为旧的已掌握单词添加字段（如果没有的话）
+        masteredWords.forEach(item => {
+            if (!item.lastTestDate) {
+                item.lastTestDate = item.masteredDate; // 使用掌握日期作为初始测试日期
+            }
+            if (typeof item.consecutiveReviewPasses !== 'number') {
+                item.consecutiveReviewPasses = 0; // 初始化连续复习答对次数
+            }
+        });
         wrongWords = data.todayWrongWords;
         todayAttempts = data.todayAttempts;
         todayAttemptedWords = new Set(data.todayAttemptedWords);
@@ -1128,8 +1844,29 @@ async function loadDataFromGist() {
 }
 
 
+
+// Chrome浏览器用户交互监听（启用语音合成）
+function setupUserInteractionListeners() {
+    const events = ['click', 'keydown', 'touchstart'];
+    events.forEach(eventType => {
+        document.addEventListener(eventType, function markUserInteraction() {
+            if (!isUserInteracted) {
+                isUserInteracted = true;
+                
+                // 移除监听器（只需要记录一次）
+                events.forEach(et => {
+                    document.removeEventListener(et, markUserInteraction);
+                });
+            }
+        }, { once: true });
+    });
+}
+
 // 页面加载时恢复数据
 window.addEventListener('load', async function() {
+    
+    // 设置用户交互监听器（Chrome兼容性）
+    setupUserInteractionListeners();
     
     // 清理本地过期的历史数据
     cleanLocalStorageHistory();
@@ -1187,6 +1924,24 @@ function loadLocalData() {
     const savedStreaks = localStorage.getItem('dictation_streaks');
     if (savedStreaks) {
         correctStreaks = JSON.parse(savedStreaks);
+    }
+
+    // 恢复已掌握单词列表
+    const savedMastered = localStorage.getItem('dictation_mastered');
+    if (savedMastered) {
+        masteredWords = JSON.parse(savedMastered);
+        // 数据迁移：为旧数据添加 consecutiveReviewPasses 字段
+        masteredWords.forEach(item => {
+            if (typeof item.consecutiveReviewPasses !== 'number') {
+                item.consecutiveReviewPasses = 0;
+            }
+        });
+    }
+
+    // 恢复完全掌握单词列表
+    const savedFullyMastered = localStorage.getItem('dictation_fully_mastered');
+    if (savedFullyMastered) {
+        fullyMasteredWords = JSON.parse(savedFullyMastered);
     }
 
     updateSummary();
